@@ -238,7 +238,8 @@
     const x=S.W*0.12+Math.random()*S.W*0.7;
     const vx=(Math.random()*2-1)*120;
     const vy=-(640+Math.random()*120);
-    S.leap.push({el,p,w,h,x,y:S.platformY,vx,vy,caught:false,splashed:false});
+    S.leap.push({el,p,w,h,x,y:S.platformY,vx,vy,caught:false,splashed:false,
+      swimY:S.platformY+(S.H-S.platformY)*(0.30+Math.random()*0.45)});
   }
 
   function splash(x,y){ sSplash(); for(let i=0;i<7;i++){ const s=document.createElement("div"); s.className="splash";
@@ -301,21 +302,27 @@
       const wob=Math.sin(S.t*3+f.ph)*4; f.el.style.transform=`translate(${f.x}px,${f.y+wob}px) scaleX(${f.dir})`; }
 
     // leapers (parabola)
-    const g=1300, diveDepth=S.platformY+(S.H-S.platformY)*0.62;
+    const g=1300;
     for(let i=S.leap.length-1;i>=0;i--){ const L=S.leap[i];
       const under=L.y>S.platformY;
-      L.vy += (under?420:g)*dt;            // water slows the fall
-      if(under){ L.vx*=0.99; L.vy*=0.985; } // gentle drag once submerged
+      L.vy += (under?360:g)*dt;             // water slows the dive
+      if(under){ L.vx*=0.99; L.vy*=0.97; }  // drag once submerged
       L.x+=L.vx*dt; L.y+=L.vy*dt;
       const dir=L.vx>=0?1:-1; const ang=Math.atan2(L.vy,Math.abs(L.vx)||1)*180/Math.PI;
       L.el.style.transform=`translate(${L.x-L.w/2}px,${L.y-L.h/2}px) rotate(${ang}deg) scaleX(${dir})`;
-      if(under) L.el.style.opacity=String(Math.max(0.4,1-(L.y-S.platformY)/(S.H-S.platformY)));
       // catch only while airborne and near the net
       if(!L.caught && !under && S.net<S.cap){ const d=Math.hypot(L.x-np.x,L.y-np.y);
         if(d<Math.max(56,S.salW*0.55)){ L.caught=true; S.net++; sCatch(); sparkle(np.x,np.y); renderNetFish(); L.el.remove(); S.leap.splice(i,1); continue; } }
-      // splash once as it dives back in, then keep sinking (still visible) until deep
+      // splash once as it dives back in
       if(L.vy>0 && L.y>=S.platformY && !L.splashed){ splash(L.x,S.platformY); L.splashed=true; }
-      if(L.y>diveDepth || L.x<-140 || L.x>S.W+140){ L.el.remove(); S.leap.splice(i,1); }
+      // once it has dived to swim depth, level off and swim away with the others
+      if(under && L.vy>0 && L.y>=L.swimY){
+        if(S.swim.length>=24){ const old=S.swim.shift(); if(old) old.el.remove(); }
+        L.el.style.opacity="1"; swimmersEl.appendChild(L.el);
+        S.swim.push({el:L.el,p:L.p,dir,w:L.w,h:L.h,x:L.x-L.w/2,y:L.swimY-L.h/2,v:20+Math.random()*26,ph:Math.random()*6});
+        S.leap.splice(i,1); continue;
+      }
+      if(L.x<-160 || L.x>S.W+160){ L.el.remove(); S.leap.splice(i,1); }
     }
     S.spawn-=dt; const interval=Math.max(0.55,1.3-S.score*0.02);
     if(S.spawn<=0 && S.leap.length<5){ S.spawn=interval*(0.7+Math.random()*0.6); spawnLeap(); }

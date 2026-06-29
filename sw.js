@@ -1,5 +1,5 @@
 // Offline cache so the salmon game works with no Wi-Fi once loaded once.
-const CACHE = "saira-salmon-v1";
+const CACHE = "saira-salmon-v2";
 const ASSETS = [
   "./", "index.html", "manifest.webmanifest",
   "apple-touch-icon.png", "icon-192.png", "icon-512.png"
