@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="theme-color" content="#2f7fb8" />
+<link rel="manifest" href="manifest.webmanifest" />
+<link rel="apple-touch-icon" href="apple-touch-icon.png" />
+<title>Saira's Salmon Catch</title>
+<style>
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+  html,body{margin:0;padding:0;height:100%;width:100%;overflow:hidden;
+    font-family:"Chalkboard SE","Comic Sans MS",ui-rounded,system-ui,sans-serif;
+    -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:none;overscroll-behavior:none;}
+  #game{position:fixed;inset:0;overflow:hidden;background:#bfe6ff;}
+  #scene{position:absolute;inset:0;width:100%;height:100%;}
+  .layer{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;}
+  .ent{position:absolute;left:0;top:0;will-change:transform;}
+  #girl{position:absolute;left:0;top:0;will-change:transform;z-index:8;}
+  #netFish{position:absolute;left:0;top:0;will-change:transform;z-index:9;pointer-events:none;}
+  #bucket{position:absolute;left:0;top:0;z-index:7;}
+
+  .splash{position:absolute;pointer-events:none;border-radius:50%;background:rgba(255,255,255,.7);}
+  .spark{position:absolute;pointer-events:none;font-size:34px;animation:sf .8s ease-out forwards;}
+  @keyframes sf{from{transform:translate(-50%,-50%) scale(.3);opacity:1}to{transform:translate(var(--dx),var(--dy)) scale(1.3);opacity:0}}
+
+  #hud{position:absolute;top:0;left:0;right:0;height:60px;display:flex;align-items:center;gap:12px;padding:0 16px;z-index:20;}
+  #score{background:rgba(255,255,255,.88);border-radius:999px;padding:.2em .9em;font-size:26px;color:#1f6fb8;
+    box-shadow:0 4px 0 rgba(0,0,0,.12);display:flex;align-items:center;gap:.3em;}
+  #netInfo{background:rgba(255,255,255,.7);border-radius:999px;padding:.15em .7em;font-size:20px;color:#0c6c4a;}
+  #hud .right{margin-left:auto;display:flex;gap:10px;}
+  #hud button{width:50px;height:50px;border:none;border-radius:50%;cursor:pointer;font-size:24px;
+    background:rgba(255,255,255,.88);box-shadow:0 4px 0 rgba(0,0,0,.12);display:flex;align-items:center;justify-content:center;}
+  #hud button:active{transform:translateY(3px);box-shadow:0 1px 0 rgba(0,0,0,.12);}
+
+  .ctl{position:absolute;bottom:max(18px,3vh);width:min(17vw,96px);height:min(17vw,96px);border:none;border-radius:24px;
+    cursor:pointer;background:rgba(255,255,255,.5);box-shadow:0 5px 0 rgba(0,0,0,.18);color:#1f6fb8;font-size:min(9vw,48px);
+    display:flex;align-items:center;justify-content:center;touch-action:none;z-index:20;}
+  #cL{left:max(16px,3vw);} #cR{left:calc(max(16px,3vw) + min(17vw,96px) + 14px);}
+  .ctl:active{transform:translateY(4px);box-shadow:0 1px 0 rgba(0,0,0,.18);}
+  #hint{position:absolute;left:50%;transform:translateX(-50%);bottom:max(20px,3vh);z-index:19;
+    background:rgba(255,255,255,.85);border-radius:999px;padding:.3em 1em;font-size:min(4vw,22px);color:#b85c00;display:none;}
+
+  #start{position:absolute;inset:0;z-index:50;display:flex;flex-direction:column;align-items:center;justify-content:center;
+    gap:2vh;text-align:center;background:radial-gradient(120% 100% at 50% 20%,#dff3ff,#a9ddf6 70%,#6fb8df 100%);}
+  #start h1{font-size:min(9vw,60px);color:#0c5e96;margin:.1em;text-shadow:0 3px 0 #fff;}
+  #start p{font-size:min(4.4vw,24px);color:#0c4f86;margin:.2em;max-width:82%;}
+  .bigbtn{font-family:inherit;border:none;cursor:pointer;color:#fff;font-size:min(7vw,40px);
+    padding:.4em 1.2em;border-radius:999px;background:linear-gradient(#5fc0ff,#1f8fe0);box-shadow:0 7px 0 #1670b8;}
+  .bigbtn:active{transform:translateY(4px);box-shadow:0 3px 0 #1670b8;}
+  #rotate{display:none;position:absolute;inset:0;z-index:80;background:#0c3a2a;color:#fff;
+    flex-direction:column;align-items:center;justify-content:center;font-size:6vw;gap:2vh;text-align:center;}
+  @media (orientation:portrait){#rotate{display:flex;}}
+</style>
+</head>
+<body>
+<div id="game">
+  <svg id="scene" preserveAspectRatio="none"></svg>
+  <div id="swimmers" class="layer"></div>
+  <div id="leapers" class="layer"></div>
+  <div id="bucket"></div>
+  <div id="girl"></div>
+  <div id="netFish"></div>
+  <div id="fx" class="layer"></div>
+
+  <div id="hud">
+    <div id="score">&#x1F41F; <span id="scoreVal">0</span></div>
+    <div id="netInfo">Net: <span id="netVal">0</span>/3</div>
+    <div class="right">
+      <button id="soundBtn">&#x1F50A;</button>
+      <button id="resetBtn">&#x21BB;</button>
+    </div>
+  </div>
+
+  <button class="ctl" id="cL">&#x25C0;</button>
+  <button class="ctl" id="cR">&#x25B6;</button>
+  <div id="hint">Net full! Take it to the bucket &#x27A1;&#xFE0F;</div>
+
+  <div id="start">
+    <h1>&#x1F41F; Saira's Salmon Catch</h1>
+    <p>The salmon jump over the weir! Move under a jumping salmon to scoop it in your net.</p>
+    <p>When your net is full, carry it to the bucket to score!</p>
+    <p>Tap/drag where to stand, or use the arrow buttons.</p>
+    <button class="bigbtn" id="startBtn">&#x25B6;&#xFE0F; Play</button>
+  </div>
+  <div id="rotate">&#x1F504;<div>Turn your iPad sideways!</div></div>
+</div>
+
+<script>
+"use strict";
+(function(){
+  const scene=document.getElementById("scene"), swimmersEl=document.getElementById("swimmers"),
+        leapersEl=document.getElementById("leapers"), girlEl=document.getElementById("girl"),
+        netFishEl=document.getElementById("netFish"), bucketEl=document.getElementById("bucket"),
+        fx=document.getElementById("fx");
+
+  // ---------- Audio ----------
+  let actx=null, soundOn=true;
+  function ensureAudio(){ if(!actx){try{actx=new(window.AudioContext||window.webkitAudioContext)();}catch(e){}} if(actx&&actx.state==="suspended")actx.resume(); }
+  function note(f,t0,d,vol,type){ if(!actx||!soundOn)return; const o=actx.createOscillator(),g=actx.createGain();
+    o.type=type||"triangle";o.frequency.value=f;const t=actx.currentTime+t0;
+    g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol||0.25,t+0.02);g.gain.exponentialRampToValueAtTime(0.001,t+d);
+    o.connect(g);g.connect(actx.destination);o.start(t);o.stop(t+d+0.02); }
+  const sCatch=()=>{[659,880].forEach((f,i)=>note(f,i*0.05,0.16,0.26));};
+  const sDrop =()=>{[523,659,784,1047].forEach((f,i)=>note(f,i*0.06,0.22,0.28));};
+  const sSplash=()=>{note(160,0,0.16,0.18,"sine");note(120,0.05,0.16,0.14,"sine");};
+
+  // ---------- Art ----------
+  let GID=0;
+  function salmonSVG(p,scale){ const id="s"+(GID++); return `<svg viewBox="0 0 140 60" width="100%" height="100%">
+    <defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${p.c1}"/><stop offset="1" stop-color="${p.c2}"/></linearGradient></defs>
+    <path d="M26 30 L4 13 L15 30 L4 47 Z" fill="${p.back}" stroke="${p.back}" stroke-width="1"/>
+    <path d="M26 30 Q60 10 104 21 Q126 26 132 30 Q126 34 104 39 Q60 50 26 30 Z" fill="url(#${id})" stroke="${p.back}" stroke-width="2"/>
+    <path d="M44 17 Q80 12 110 22" fill="none" stroke="${p.back}" stroke-width="5" opacity=".45" stroke-linecap="round"/>
+    ${p.stripe?`<path d="M34 32 Q74 31 116 32" fill="none" stroke="${p.stripe}" stroke-width="4" opacity=".75" stroke-linecap="round"/>`:""}
+    <path d="M64 16 Q74 5 86 17 Z" fill="${p.back}"/>
+    <path d="M70 44 Q80 53 90 43 Z" fill="${p.back}"/>
+    <path d="M40 41 Q47 49 54 42 Z" fill="${p.back}"/>
+    <circle cx="119" cy="26" r="4" fill="#fff"/><circle cx="120" cy="26" r="2" fill="#222"/>
+    <path d="M127 31 Q133 33 128 36" fill="none" stroke="${p.back}" stroke-width="2" stroke-linecap="round"/>
+    </svg>`; }
+  const SILVER={c1:"#eef3f7",c2:"#a7bccb",back:"#4f6a7d",stripe:"#ff8fa0"};
+  const RED   ={c1:"#ff7a5c",c2:"#d23a2a",back:"#8a1f12",stripe:""};
+  const PINKY ={c1:"#ffd0c0",c2:"#ff9a7a",back:"#c25a3a",stripe:"#ff6a8a"};
+  const PALS=[SILVER,SILVER,RED,PINKY,SILVER,RED];
+
+  const girlSVG=`<svg viewBox="0 0 200 240" width="100%" height="100%">
+    <!-- long hair behind -->
+    <path d="M78 92 Q56 140 74 184 Q90 178 88 100 Z" fill="#6f4326"/>
+    <path d="M122 92 Q144 140 126 184 Q110 178 112 100 Z" fill="#6f4326"/>
+    <!-- legs -->
+    <rect x="88" y="188" width="9" height="44" rx="4" fill="#ffd9b8"/><rect x="103" y="188" width="9" height="44" rx="4" fill="#ffd9b8"/>
+    <ellipse cx="92" cy="234" rx="11" ry="5" fill="#7a4a2b"/><ellipse cx="108" cy="234" rx="11" ry="5" fill="#7a4a2b"/>
+    <!-- dress -->
+    <path d="M82 150 Q100 96 118 150 L126 200 Q100 212 74 200 Z" fill="#ff5fa2" stroke="#d6337a" stroke-width="2"/>
+    <!-- arms to net -->
+    <path d="M86 120 Q120 128 150 152" stroke="#ffd9b8" stroke-width="9" fill="none" stroke-linecap="round"/>
+    <path d="M114 120 Q140 130 156 150" stroke="#ffd9b8" stroke-width="9" fill="none" stroke-linecap="round"/>
+    <!-- head -->
+    <circle cx="100" cy="96" r="22" fill="#ffd9b8" stroke="#e3a877" stroke-width="2"/>
+    <path d="M78 96 Q77 64 100 64 Q123 64 122 96 Q118 80 108 79 Q106 72 100 72 Q94 72 92 79 Q82 80 78 96 Z" fill="#7a4a2b"/>
+    <circle cx="92" cy="96" r="2.6" fill="#3a2a20"/><circle cx="108" cy="96" r="2.6" fill="#3a2a20"/>
+    <path d="M93 104 Q100 109 107 104" fill="none" stroke="#c0607a" stroke-width="2.4" stroke-linecap="round"/>
+    <circle cx="86" cy="101" r="3.2" fill="#ff9db5" opacity=".7"/><circle cx="114" cy="101" r="3.2" fill="#ff9db5" opacity=".7"/>
+    <path d="M112 70 l10 -6 0 13 z" fill="#ff3b6b"/><path d="M112 70 l-10 -6 0 13 z" fill="#ff3b6b"/><circle cx="112" cy="71" r="3.6" fill="#ffd166"/>
+    <!-- net handle -->
+    <path d="M150 152 L196 196" stroke="#9c6b3f" stroke-width="6" stroke-linecap="round"/>
+    <!-- basket net -->
+    <ellipse cx="158" cy="170" rx="46" ry="16" fill="#eaf6ff" opacity=".55" stroke="#6f9bb8" stroke-width="3"/>
+    <path d="M112 170 Q158 232 204 170" fill="#cfe6f5" opacity=".45" stroke="#6f9bb8" stroke-width="3"/>
+    <path d="M124 174 Q158 210 192 174 M134 182 Q158 206 182 182 M158 170 V214" stroke="#9fc2d8" stroke-width="2" fill="none" opacity=".8"/>
+    </svg>`;
+  // net opening center fraction within the girl element
+  const NET_FX=158/200, NET_FY=172/240, FEET_FY=234/240;
+
+  const bucketSVG=`<svg viewBox="0 0 120 120" width="100%" height="100%">
+    <ellipse cx="60" cy="112" rx="40" ry="7" fill="#0c4f86" opacity=".15"/>
+    <path d="M22 44 L34 110 H86 L98 44 Z" fill="#9fb3c2" stroke="#5f7585" stroke-width="3"/>
+    <ellipse cx="60" cy="44" rx="38" ry="12" fill="#c7d6e0" stroke="#5f7585" stroke-width="3"/>
+    <ellipse cx="60" cy="44" rx="30" ry="8" fill="#3f7fb8"/>
+    <path d="M26 46 Q60 24 94 46" fill="none" stroke="#5f7585" stroke-width="3"/>
+    <path d="M34 78 H86" stroke="#5f7585" stroke-width="2" opacity=".5"/>
+  </svg>`;
+
+  // ---------- State ----------
+  const S={W:0,H:0,platformY:0,girlX:0,girlElW:0,girlElH:0,salW:0,
+    score:0,net:0,cap:3,target:null,pressed:{},t:0,
+    swim:[],leap:[],spawn:0,running:false,lastNet:-1,bucketX:0,bucketW:0};
+
+  function size(){
+    S.W=window.innerWidth; S.H=window.innerHeight;
+    S.platformY=Math.round(S.H*0.56);
+    const base=Math.min(S.W,S.H);
+    S.salW=Math.max(70,Math.min(130,base*0.15));
+    S.girlElH=Math.max(240,Math.min(340,S.H*0.5)); S.girlElW=S.girlElH*200/240;
+    girlEl.style.width=S.girlElW+"px"; girlEl.style.height=S.girlElH+"px"; girlEl.innerHTML=girlSVG;
+    S.bucketW=Math.max(90,Math.min(150,base*0.18)); bucketEl.style.width=S.bucketW+"px"; bucketEl.style.height=S.bucketW+"px"; bucketEl.innerHTML=bucketSVG;
+    S.bucketX=S.W-S.bucketW*0.75;
+    bucketEl.style.transform=`translate(${S.bucketX-S.bucketW/2}px,${S.platformY-S.bucketW*0.86}px)`;
+    if(S.girlX===0) S.girlX=S.W*0.4;
+    clampGirl();
+    drawScene();
+  }
+  function clampGirl(){ S.girlX=Math.max(S.girlElW*0.42,Math.min(S.W-S.girlElW*0.42,S.girlX)); }
+  function netPoint(){ const left=S.girlX-S.girlElW/2; const top=S.platformY-FEET_FY*S.girlElH;
+    return {x:left+NET_FX*S.girlElW, y:top+NET_FY*S.girlElH}; }
+
+  // ---------- Scene ----------
+  function drawScene(){
+    const W=S.W,H=S.H,py=S.platformY;
+    let trees="";
+    const n=Math.ceil(W/120)+1;
+    for(let i=0;i<n;i++){ const tx=i*120+ (i%2?30:0); const th=70+ (i%3)*26; const ty=py-40;
+      trees+=`<g><path d="M${tx} ${ty} L${tx-34} ${ty} L${tx} ${ty-th} L${tx+34} ${ty} Z" fill="#3f7d36"/>
+        <path d="M${tx} ${ty-22} L${tx-26} ${ty-22} L${tx} ${ty-th-18} L${tx+26} ${ty-22} Z" fill="#4f8f43"/>
+        <rect x="${tx-5}" y="${ty}" width="10" height="22" fill="#7a5230"/></g>`; }
+    // foam streaks
+    let foam="";
+    for(let i=0;i<6;i++){ const fy=py+10+i*((H-py)/7); foam+=`<path d="M0 ${fy} Q ${W*0.16} ${fy-7} ${W*0.32} ${fy} T ${W*0.64} ${fy} T ${W*0.96} ${fy} T ${W*1.3} ${fy}" fill="none" stroke="#ffffff" stroke-width="3" opacity="${0.5-i*0.05}"/>`; }
+    scene.setAttribute("viewBox",`0 0 ${W} ${H}`);
+    scene.innerHTML=`
+      <defs>
+        <linearGradient id="skyG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#bfe3ff"/><stop offset="1" stop-color="#d9efc4"/></linearGradient>
+        <linearGradient id="rivG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#bfe6ff"/><stop offset="0.3" stop-color="#5aa6d8"/><stop offset="1" stop-color="#1f5f96"/></linearGradient>
+      </defs>
+      <rect x="0" y="0" width="${W}" height="${py+4}" fill="url(#skyG)"/>
+      <g opacity=".5"><ellipse cx="${W*0.18}" cy="${py*0.5}" rx="${W*0.1}" ry="26" fill="#fff"/><ellipse cx="${W*0.7}" cy="${py*0.35}" rx="${W*0.08}" ry="22" fill="#fff"/></g>
+      ${trees}
+      <!-- hatchery building right -->
+      <g><rect x="${W*0.82}" y="${py-130}" width="${W*0.2}" height="120" fill="#7a5230" stroke="#5e3d22" stroke-width="3"/>
+        <path d="M${W*0.80} ${py-118} L${W*0.92} ${py-150} L${W*1.04} ${py-118} Z" fill="#5e3d22"/>
+        <rect x="${W*0.86}" y="${py-100}" width="26" height="22" fill="#bfe3ff" stroke="#5e3d22" stroke-width="2"/></g>
+      <!-- river -->
+      <rect x="0" y="${py}" width="${W}" height="${H-py}" fill="url(#rivG)"/>
+      ${foam}
+      <!-- weir platform -->
+      <rect x="0" y="${py-10}" width="${W}" height="16" fill="#a9763f" stroke="#7a5230" stroke-width="2"/>
+      <path d="M0 ${py-2} H ${W}" stroke="#caa06a" stroke-width="2" opacity=".6"/>
+      <!-- rocks -->
+      <ellipse cx="${W*0.08}" cy="${H-26}" rx="46" ry="22" fill="#8a8f93"/><ellipse cx="${W*0.16}" cy="${H-16}" rx="34" ry="16" fill="#a4a9ad"/>
+    `;
+  }
+
+  // ---------- Entities ----------
+  function mk(parent,html,w,h){ const el=document.createElement("div"); el.className="ent"; el.style.width=w+"px"; el.style.height=h+"px"; el.innerHTML=html; parent.appendChild(el); return el; }
+  function spawnSwimmer(){
+    const p=PALS[(Math.random()*PALS.length)|0]; const w=S.salW, h=w*60/140;
+    const el=mk(swimmersEl,salmonSVG(p),w,h);
+    const dir=Math.random()<0.7?1:-1;
+    S.swim.push({el,p,dir,w,h,x:Math.random()*S.W,y:S.platformY+18+Math.random()*(S.H-S.platformY-h-24),v:18+Math.random()*26,ph:Math.random()*6});
+  }
+  function spawnLeap(){
+    const p=PALS[(Math.random()*PALS.length)|0]; const w=S.salW*1.05, h=w*60/140;
+    const el=mk(leapersEl,salmonSVG(p),w,h);
+    const x=S.W*0.12+Math.random()*S.W*0.7;
+    const vx=(Math.random()*2-1)*120;
+    const vy=-(640+Math.random()*120);
+    S.leap.push({el,p,w,h,x,y:S.platformY,vx,vy,caught:false});
+  }
+
+  function splash(x,y){ sSplash(); for(let i=0;i<7;i++){ const s=document.createElement("div"); s.className="splash";
+    const r=4+Math.random()*6; s.style.width=r*2+"px"; s.style.height=r*2+"px"; s.style.left=(x-r)+"px"; s.style.top=(y-r)+"px";
+    fx.appendChild(s); const a=-Math.PI/2+(Math.random()-0.5)*1.6, sp=60+Math.random()*80, vx=Math.cos(a)*sp, vy=Math.sin(a)*sp;
+    let life=0; const an=()=>{ life+=0.016; const nx=x-r+vx*life, ny=y-r+vy*life+260*life*life; s.style.transform=`translate(${nx-x+r}px,${ny-y+r}px)`; s.style.opacity=Math.max(0,1-life*1.6);
+      if(life<0.6) requestAnimationFrame(an); else s.remove(); }; an(); } }
+  function sparkle(x,y){ const items=["✨","⭐","💧"]; for(let i=0;i<7;i++){ const s=document.createElement("div"); s.className="spark"; s.textContent=items[i%items.length];
+    s.style.left=x+"px"; s.style.top=y+"px"; const a=Math.random()*6.28,d=40+Math.random()*55;
+    s.style.setProperty("--dx",Math.cos(a)*d+"px"); s.style.setProperty("--dy",Math.sin(a)*d+"px"); fx.appendChild(s); setTimeout(()=>s.remove(),820); } }
+
+  function renderNetFish(){
+    if(S.net===S.lastNet) return; S.lastNet=S.net;
+    let html=""; for(let i=0;i<S.net;i++){ const off=(i-(S.net-1)/2)*S.salW*0.5;
+      html+=`<div style="position:absolute;left:${off}px;top:${-i*6}px;width:${S.salW*0.7}px;height:${S.salW*0.7*60/140}px">${salmonSVG(PALS[i%PALS.length])}</div>`; }
+    netFishEl.innerHTML=html;
+    document.getElementById("netVal").textContent=S.net;
+    document.getElementById("hint").style.display = S.net>=S.cap ? "block":"none";
+  }
+
+  // ---------- Input ----------
+  const stage=document.getElementById("game");
+  function fromPointer(e){ const t=e.target; if(t.closest("#hud")||t.closest(".ctl")||t.closest("#start")) return; S.target=e.clientX; }
+  stage.addEventListener("pointerdown",e=>{ensureAudio();fromPointer(e);});
+  stage.addEventListener("pointermove",e=>{ if(e.buttons) fromPointer(e); });
+  function bindCtl(id,d){ const b=document.getElementById(id);
+    const dn=e=>{e.preventDefault();ensureAudio();S.pressed[d]=true;S.target=null;}; const up=e=>{e.preventDefault();S.pressed[d]=false;};
+    b.addEventListener("pointerdown",dn);b.addEventListener("pointerup",up);b.addEventListener("pointerleave",up);b.addEventListener("pointercancel",up); }
+  bindCtl("cL","L"); bindCtl("cR","R");
+  window.addEventListener("keydown",e=>{ if(e.key==="ArrowLeft"||e.key==="a"){S.pressed.L=true;S.target=null;e.preventDefault();} if(e.key==="ArrowRight"||e.key==="d"){S.pressed.R=true;S.target=null;e.preventDefault();} });
+  window.addEventListener("keyup",e=>{ if(e.key==="ArrowLeft"||e.key==="a")S.pressed.L=false; if(e.key==="ArrowRight"||e.key==="d")S.pressed.R=false; });
+
+  document.getElementById("resetBtn").addEventListener("click",()=>{ S.score=0; S.net=0; document.getElementById("scoreVal").textContent=0; renderNetFish(); });
+  document.getElementById("soundBtn").addEventListener("click",function(){ soundOn=!soundOn; this.innerHTML=soundOn?"&#x1F50A;":"&#x1F507;"; });
+
+  // ---------- Loop ----------
+  let last=0;
+  function frame(ts){
+    if(!S.running){ last=ts; requestAnimationFrame(frame); return; }
+    let dt=(ts-last)/1000; last=ts; if(dt>0.05)dt=0.05; S.t+=dt;
+
+    // girl movement
+    const sp=Math.max(360,S.W*0.7);
+    if(S.pressed.L||S.pressed.R){ S.girlX+=((S.pressed.R?1:0)-(S.pressed.L?1:0))*sp*dt; }
+    else if(S.target!=null){ const dx=S.target-S.girlX; const step=sp*dt; if(Math.abs(dx)<=step){S.girlX=S.target;S.target=null;} else S.girlX+=Math.sign(dx)*step; }
+    clampGirl();
+    const gy=S.platformY-FEET_FY*S.girlElH;
+    girlEl.style.transform=`translate(${S.girlX-S.girlElW/2}px,${gy}px)`;
+    const np=netPoint();
+    netFishEl.style.transform=`translate(${np.x}px,${np.y-S.salW*0.2}px)`;
+
+    // deposit at bucket
+    if(S.net>0 && Math.abs(np.x-S.bucketX)<S.bucketW*0.5){
+      sDrop(); sparkle(S.bucketX,S.platformY-S.bucketW*0.5);
+      S.score+=S.net; document.getElementById("scoreVal").textContent=S.score; S.net=0; renderNetFish();
+    }
+
+    // swimmers
+    for(const f of S.swim){ f.x+=f.dir*f.v*dt; if(f.x>S.W+f.w){f.x=-f.w;} if(f.x<-f.w){f.x=S.W+f.w;}
+      const wob=Math.sin(S.t*3+f.ph)*4; f.el.style.transform=`translate(${f.x}px,${f.y+wob}px) scaleX(${f.dir})`; }
+
+    // leapers (parabola)
+    const g=1300;
+    for(let i=S.leap.length-1;i>=0;i--){ const L=S.leap[i];
+      L.vy+=g*dt; L.x+=L.vx*dt; L.y+=L.vy*dt;
+      const dir=L.vx>=0?1:-1; const ang=Math.atan2(L.vy,Math.abs(L.vx)||1)*180/Math.PI;
+      L.el.style.transform=`translate(${L.x-L.w/2}px,${L.y-L.h/2}px) rotate(${ang}deg) scaleX(${dir})`;
+      // catch
+      if(!L.caught && S.net<S.cap){ const d=Math.hypot(L.x-np.x,L.y-np.y);
+        if(d<Math.max(56,S.salW*0.55)){ L.caught=true; S.net++; sCatch(); sparkle(np.x,np.y); renderNetFish(); L.el.remove(); S.leap.splice(i,1); continue; } }
+      // back in water
+      if(L.vy>0 && L.y>=S.platformY+4){ splash(L.x,S.platformY); L.el.remove(); S.leap.splice(i,1); continue; }
+      if(L.x<-120||L.x>S.W+120){ L.el.remove(); S.leap.splice(i,1); }
+    }
+    S.spawn-=dt; const interval=Math.max(0.55,1.3-S.score*0.02);
+    if(S.spawn<=0 && S.leap.length<5){ S.spawn=interval*(0.7+Math.random()*0.6); spawnLeap(); }
+
+    requestAnimationFrame(frame);
+  }
+
+  function start(){ S.running=true; for(let i=0;i<14;i++) spawnSwimmer(); renderNetFish(); }
+  document.getElementById("startBtn").addEventListener("click",()=>{ ensureAudio(); document.getElementById("start").style.display="none"; start(); });
+  window.addEventListener("resize",size);
+  size(); requestAnimationFrame(frame);
+  if("serviceWorker" in navigator){ window.addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{})); }
+})();
+</script>
+</body>
+</html>
